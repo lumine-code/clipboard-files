@@ -1,10 +1,12 @@
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { spawn } = require("node:child_process");
+const { after, describe, it } = require("node:test");
 const clipboard = require("../index");
 
-const suite = process.platform === "win32" ? describe : () => {};
+const skip = process.platform === "win32" ? false : "Requires a Windows clipboard";
 const samplePaths = [path.join(os.tmpdir(), "clipboard-contention.txt")];
 
 async function whileContended(operation, milliseconds = 40) {
@@ -53,40 +55,45 @@ async function whileContended(operation, milliseconds = 40) {
   }
 }
 
-suite("Windows clipboard contention", () => {
-  afterAll(async () => {
+// npm test serializes this file with native.test.js because both use the same clipboard.
+describe("Windows clipboard contention", { skip }, () => {
+  after(async () => {
     await clipboard.clear();
   });
 
   it("retries a read while another process briefly owns the clipboard", async () => {
     await clipboard.writeFilePaths(samplePaths, clipboard.DROP_EFFECT_COPY);
-    expect(await whileContended(() => clipboard.readFilePaths())).toEqual(samplePaths);
+    assert.deepEqual(await whileContended(() => clipboard.readFilePaths()), samplePaths);
   });
 
   it("retries reading cut intent instead of returning none during contention", async () => {
     await clipboard.writeFilePaths(samplePaths, clipboard.DROP_EFFECT_MOVE);
-    expect(await whileContended(() => clipboard.readDropEffect())).toBe(clipboard.DROP_EFFECT_MOVE);
+    assert.equal(
+      await whileContended(() => clipboard.readDropEffect()),
+      clipboard.DROP_EFFECT_MOVE,
+    );
   });
 
   it("retries writes without losing their paths or drop effect", async () => {
     await clipboard.clear();
     await whileContended(() => clipboard.writeFilePaths(samplePaths, clipboard.DROP_EFFECT_MOVE));
-    expect(await clipboard.readFilePaths()).toEqual(samplePaths);
-    expect(await clipboard.readDropEffect()).toBe(clipboard.DROP_EFFECT_MOVE);
+    assert.deepEqual(await clipboard.readFilePaths(), samplePaths);
+    assert.equal(await clipboard.readDropEffect(), clipboard.DROP_EFFECT_MOVE);
   });
 
   it("retries clearing the clipboard", async () => {
     await clipboard.writeFilePaths(samplePaths, clipboard.DROP_EFFECT_COPY);
     await whileContended(() => clipboard.clear());
-    expect(await clipboard.readFilePaths()).toEqual([]);
-    expect(await clipboard.readDropEffect()).toBe(clipboard.DROP_EFFECT_NONE);
+    assert.deepEqual(await clipboard.readFilePaths(), []);
+    assert.equal(await clipboard.readDropEffect(), clipboard.DROP_EFFECT_NONE);
   });
 
   it("retains the existing empty result after the bounded retry window", async () => {
     await clipboard.writeFilePaths(samplePaths, clipboard.DROP_EFFECT_MOVE);
-    expect(await whileContended(() => clipboard.readDropEffect(), 350)).toBe(
+    assert.equal(
+      await whileContended(() => clipboard.readDropEffect(), 350),
       clipboard.DROP_EFFECT_NONE,
     );
-    expect(await clipboard.readDropEffect()).toBe(clipboard.DROP_EFFECT_MOVE);
+    assert.equal(await clipboard.readDropEffect(), clipboard.DROP_EFFECT_MOVE);
   });
 });

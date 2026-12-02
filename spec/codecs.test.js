@@ -1,4 +1,6 @@
+const assert = require("node:assert/strict");
 const path = require("node:path");
+const { describe, it } = require("node:test");
 const { pathToFileURL } = require("node:url");
 const { codecs } = require("../index");
 
@@ -18,28 +20,28 @@ describe("codecs", () => {
     it("round-trips paths through CRLF-terminated file URIs", () => {
       const data = codecs.encodeUriList(samplePaths);
       const text = data.toString("utf8");
-      expect(text.endsWith("\r\n")).toBe(true);
-      expect(codecs.decodeUriList(data)).toEqual(samplePaths);
+      assert.ok(text.endsWith("\r\n"));
+      assert.deepEqual(codecs.decodeUriList(data), samplePaths);
     });
 
     it("skips comments, blank lines and non-file URIs", () => {
       const uri = pathToFileURL(samplePaths[0]).href;
       const data = Buffer.from(`# comment\r\n\r\nhttps://example.com/a\r\n${uri}\r\n`);
-      expect(codecs.decodeUriList(data)).toEqual([samplePaths[0]]);
+      assert.deepEqual(codecs.decodeUriList(data), [samplePaths[0]]);
     });
 
     it("tolerates LF-only separators and trailing NUL bytes", () => {
       const uris = samplePaths.map((entry) => pathToFileURL(entry).href);
       const data = Buffer.from(`${uris.join("\n")}\0`);
-      expect(codecs.decodeUriList(data)).toEqual(samplePaths);
+      assert.deepEqual(codecs.decodeUriList(data), samplePaths);
     });
   });
 
   describe("gnome-copied-files", () => {
     it("round-trips a copy", () => {
       const data = codecs.encodeGnomeCopiedFiles(samplePaths, codecs.DROP_EFFECT_COPY);
-      expect(data.toString("utf8").startsWith("copy\n")).toBe(true);
-      expect(codecs.decodeGnomeCopiedFiles(data)).toEqual({
+      assert.ok(data.toString("utf8").startsWith("copy\n"));
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(data), {
         paths: samplePaths,
         dropEffect: codecs.DROP_EFFECT_COPY,
       });
@@ -47,30 +49,30 @@ describe("codecs", () => {
 
     it("round-trips a cut", () => {
       const data = codecs.encodeGnomeCopiedFiles(samplePaths, codecs.DROP_EFFECT_MOVE);
-      expect(data.toString("utf8").startsWith("cut\n")).toBe(true);
-      expect(codecs.decodeGnomeCopiedFiles(data).dropEffect).toBe(codecs.DROP_EFFECT_MOVE);
+      assert.ok(data.toString("utf8").startsWith("cut\n"));
+      assert.equal(codecs.decodeGnomeCopiedFiles(data).dropEffect, codecs.DROP_EFFECT_MOVE);
     });
 
     it("encodes a link as a copy, the only verb GNOME has for it", () => {
       const data = codecs.encodeGnomeCopiedFiles(samplePaths, codecs.DROP_EFFECT_LINK);
-      expect(data.toString("utf8").startsWith("copy\n")).toBe(true);
+      assert.ok(data.toString("utf8").startsWith("copy\n"));
     });
 
     it("tolerates the Nautilus 3.26-3.30 text-prefixed variant", () => {
       const uri = pathToFileURL(samplePaths[1]).href;
       const data = Buffer.from(`x-special/nautilus-clipboard\ncut\n${uri}\n`);
-      expect(codecs.decodeGnomeCopiedFiles(data)).toEqual({
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(data), {
         paths: [samplePaths[1]],
         dropEffect: codecs.DROP_EFFECT_MOVE,
       });
     });
 
     it("returns none for payloads without a verb", () => {
-      expect(codecs.decodeGnomeCopiedFiles(Buffer.from("garbage"))).toEqual({
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(Buffer.from("garbage")), {
         paths: [],
         dropEffect: codecs.DROP_EFFECT_NONE,
       });
-      expect(codecs.decodeGnomeCopiedFiles(Buffer.alloc(0))).toEqual({
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(Buffer.alloc(0)), {
         paths: [],
         dropEffect: codecs.DROP_EFFECT_NONE,
       });
@@ -79,10 +81,10 @@ describe("codecs", () => {
 
   describe("kde-cutselection", () => {
     it("round-trips both effects as single bytes", () => {
-      expect(codecs.encodeKdeCutSelection(codecs.DROP_EFFECT_MOVE).toString()).toBe("1");
-      expect(codecs.encodeKdeCutSelection(codecs.DROP_EFFECT_COPY).toString()).toBe("0");
-      expect(codecs.decodeKdeCutSelection(Buffer.from("1"))).toBe(codecs.DROP_EFFECT_MOVE);
-      expect(codecs.decodeKdeCutSelection(Buffer.from("0"))).toBe(codecs.DROP_EFFECT_COPY);
+      assert.equal(codecs.encodeKdeCutSelection(codecs.DROP_EFFECT_MOVE).toString(), "1");
+      assert.equal(codecs.encodeKdeCutSelection(codecs.DROP_EFFECT_COPY).toString(), "0");
+      assert.equal(codecs.decodeKdeCutSelection(Buffer.from("1")), codecs.DROP_EFFECT_MOVE);
+      assert.equal(codecs.decodeKdeCutSelection(Buffer.from("0")), codecs.DROP_EFFECT_COPY);
     });
   });
 });

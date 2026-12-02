@@ -1,4 +1,6 @@
+const assert = require("node:assert/strict");
 const path = require("node:path");
+const { afterEach, beforeEach, describe, it } = require("node:test");
 const { createLinuxClipboard, codecs } = require("../index");
 
 // Stores every entry it is handed, like the Electron 44 multi-format path.
@@ -49,29 +51,29 @@ describe("createLinuxClipboard", () => {
   });
 
   it("requires a transport", () => {
-    expect(() => createLinuxClipboard(null)).toThrowError(TypeError);
+    assert.throws(() => createLinuxClipboard(null), TypeError);
   });
 
   it("round-trips paths and effect through a multi-format transport", async () => {
     const clipboard = createLinuxClipboard(memoryTransport());
     await clipboard.writeFilePaths(samplePaths, codecs.DROP_EFFECT_MOVE);
-    expect(await clipboard.readFilePaths()).toEqual(samplePaths);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_MOVE);
+    assert.deepEqual(await clipboard.readFilePaths(), samplePaths);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_MOVE);
   });
 
   it("defaults the effect to copy", async () => {
     const clipboard = createLinuxClipboard(memoryTransport());
     await clipboard.writeFilePaths(samplePaths);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_COPY);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_COPY);
   });
 
   it("writes gnome-copied-files first so single-format transports keep the verb", async () => {
     const transport = singleFormatTransport();
     const clipboard = createLinuxClipboard(transport);
     await clipboard.writeFilePaths(samplePaths, codecs.DROP_EFFECT_MOVE);
-    expect(transport.lastEntries[0].format).toBe(codecs.FORMAT_GNOME_COPIED_FILES);
-    expect(await clipboard.readFilePaths()).toEqual(samplePaths);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_MOVE);
+    assert.equal(transport.lastEntries[0].format, codecs.FORMAT_GNOME_COPIED_FILES);
+    assert.deepEqual(await clipboard.readFilePaths(), samplePaths);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_MOVE);
   });
 
   it("leads with the uri-list on KDE desktops", async () => {
@@ -79,11 +81,11 @@ describe("createLinuxClipboard", () => {
     const transport = memoryTransport();
     const clipboard = createLinuxClipboard(transport);
     await clipboard.writeFilePaths(samplePaths, codecs.DROP_EFFECT_MOVE);
-    expect(transport.lastEntries[0].format).toBe(codecs.FORMAT_URI_LIST);
+    assert.equal(transport.lastEntries[0].format, codecs.FORMAT_URI_LIST);
     // The full entry set still carries the gnome verb and the KDE cut marker.
     const formats = transport.lastEntries.map((entry) => entry.format);
-    expect(formats).toContain(codecs.FORMAT_GNOME_COPIED_FILES);
-    expect(formats).toContain(codecs.FORMAT_KDE_CUT_SELECTION);
+    assert.ok(formats.includes(codecs.FORMAT_GNOME_COPIED_FILES));
+    assert.ok(formats.includes(codecs.FORMAT_KDE_CUT_SELECTION));
   });
 
   it("reads the KDE cut marker when no gnome payload is present", async () => {
@@ -94,21 +96,21 @@ describe("createLinuxClipboard", () => {
       codecs.encodeKdeCutSelection(codecs.DROP_EFFECT_MOVE),
     );
     const clipboard = createLinuxClipboard(transport);
-    expect(await clipboard.readFilePaths()).toEqual(samplePaths);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_MOVE);
+    assert.deepEqual(await clipboard.readFilePaths(), samplePaths);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_MOVE);
   });
 
   it("reports a bare uri-list as a copy", async () => {
     const transport = memoryTransport();
     transport.store.set(codecs.FORMAT_URI_LIST, codecs.encodeUriList(samplePaths));
     const clipboard = createLinuxClipboard(transport);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_COPY);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_COPY);
   });
 
   it("reports an empty clipboard as none", async () => {
     const clipboard = createLinuxClipboard(memoryTransport());
-    expect(await clipboard.readFilePaths()).toEqual([]);
-    expect(await clipboard.readDropEffect()).toBe(codecs.DROP_EFFECT_NONE);
+    assert.deepEqual(await clipboard.readFilePaths(), []);
+    assert.equal(await clipboard.readDropEffect(), codecs.DROP_EFFECT_NONE);
   });
 
   it("clears through the transport", async () => {
@@ -116,6 +118,6 @@ describe("createLinuxClipboard", () => {
     const clipboard = createLinuxClipboard(transport);
     await clipboard.writeFilePaths(samplePaths);
     await clipboard.clear();
-    expect(await clipboard.readFilePaths()).toEqual([]);
+    assert.deepEqual(await clipboard.readFilePaths(), []);
   });
 });
