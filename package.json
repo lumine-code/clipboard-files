@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node-gyp rebuild",
     "pretest": "npm run build",
-    "test": "node --test --test-concurrency=1 --test-timeout=5000 \"spec/**/*.test.js\"",
+    "test": "node --test --test-concurrency=1 --test-timeout=5000",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write ."
   },
