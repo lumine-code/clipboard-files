@@ -53,6 +53,17 @@ describe("codecs", () => {
       assert.equal(codecs.decodeGnomeCopiedFiles(data).dropEffect, codecs.DROP_EFFECT_MOVE);
     });
 
+    it("strips trailing NUL padding while preserving the verb's contents", () => {
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(Buffer.from("cut\0\0")), {
+        paths: [],
+        dropEffect: codecs.DROP_EFFECT_MOVE,
+      });
+      assert.deepEqual(codecs.decodeGnomeCopiedFiles(Buffer.from("cu\0t\0")), {
+        paths: [],
+        dropEffect: codecs.DROP_EFFECT_NONE,
+      });
+    });
+
     it("encodes a link as a copy, the only verb GNOME has for it", () => {
       const data = codecs.encodeGnomeCopiedFiles(samplePaths, codecs.DROP_EFFECT_LINK);
       assert.ok(data.toString("utf8").startsWith("copy\n"));
