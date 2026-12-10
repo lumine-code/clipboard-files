@@ -45,13 +45,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
+      - name: Checkout the Linux dependency helper
+        if: runner.os == 'Linux'
+        uses: actions/checkout@v7
+        with:
+          repository: lumine-code/lumine
+          ref: 0d74e7a3dba081ed88f41f71c14e41f20d59d434
+          path: .lumine-ci
+          sparse-checkout: script/install-headless-dependencies.js
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       # The Linux round-trip spec talks to a real X clipboard through xclip,
       # which needs a display; xvfb provides one on the runner.
       - name: Install a headless display and xclip
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update || true
-          sudo apt-get install -y xclip xvfb
+        run: node .lumine-ci/script/install-headless-dependencies.js xclip xvfb
       # `npm ci` compiles the addon through the gypfile on Windows and macOS;
       # on Linux the target is `type: none` and the install is a no-op build.
       - name: Install dependencies and build the addon
